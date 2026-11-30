@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -75,3 +76,43 @@ jobs:
           path: dist/*
           if-no-files-found: error
           compression-level: 0
+
+  release:
+    name: Publish GitHub release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: desktop
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Verify release files and publish
+        shell: bash
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("../Cargo.toml", "rb"))["package"]["version"])')
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Expected tag v$version to match Cargo.toml." >&2
+            exit 1
+          fi
+
+          assets=()
+          for arch in x64 arm64; do
+            for suffix in "linux-$arch.tar.gz" "windows-$arch.zip" "macos-$arch.zip"; do
+              archive="neko-$version-$suffix"
+              diff -u "$archive.sha256" <(sha256sum -- "$archive")
+              assets+=("$archive" "$archive.sha256")
+            done
+          done
+
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Neko $GITHUB_REF_NAME" --generate-notes

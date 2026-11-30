@@ -8,7 +8,7 @@ The compact Linux window uses [Saiki](https://github.com/pruven/saiki) as its re
 
 ## Desktop packages
 
-The **Desktop packages** GitHub Actions workflow builds x64 and ARM64 archives for Linux, Windows, and macOS. Every archive includes croc for that platform. Extract the archive before opening the app.
+The **Desktop packages** GitHub Actions workflow builds x64 and ARM64 archives for Linux, Windows, and macOS. Download a package from [GitHub Releases](https://github.com/pruven/neko/releases). Every archive includes croc for that platform. Extract the archive before opening the app.
 
 | OS | Open after extracting |
 | --- | --- |
@@ -16,7 +16,11 @@ The **Desktop packages** GitHub Actions workflow builds x64 and ARM64 archives f
 | Windows | Open `neko.exe` and keep `croc.exe` in the same folder. |
 | macOS | Open `Neko.app`. The croc executable is inside the app bundle. |
 
-The workflow artifacts use unsigned Windows executables and ad-hoc signing on macOS. They are intended for testing and distribution by the project maintainer.
+Windows executables are unsigned. macOS builds use ad-hoc signing and have no Apple notarization.
+
+### Publish a release
+
+Bump the package version in `Cargo.toml`, update `Cargo.lock`, and push the version commit. Push a tag matching the version, such as `v0.1.1` for version `0.1.1`. After all six builds pass, GitHub Actions verifies their checksums and publishes the archives and checksum files using its built-in token.
 
 ## Build from source
 

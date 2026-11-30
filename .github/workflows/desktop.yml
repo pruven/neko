@@ -108,7 +108,7 @@ jobs:
           for arch in x64 arm64; do
             for suffix in "linux-$arch.tar.gz" "windows-$arch.zip" "macos-$arch.zip"; do
               archive="neko-$version-$suffix"
-              diff -u "$archive.sha256" <(sha256sum -- "$archive")
+              diff -u <(tr -d '\r' < "$archive.sha256") <(sha256sum -- "$archive")
               assets+=("$archive" "$archive.sha256")
             done
           done

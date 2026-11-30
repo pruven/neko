@@ -17,6 +17,9 @@ tempfile = "3"
 gpui = { package = "gpui-unofficial", version = "=1.29.3", default-features = false, features = ["wayland", "x11"] }
 gpui_platform = { package = "gpui-platform-gpui-unofficial", version = "=1.29.3", default-features = false, features = ["wayland", "x11", "font-kit"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform = { package = "gpui-platform-gpui-unofficial", version = "=1.29.3", default-features = false, features = ["runtime_shaders"] }
+
 [patch.crates-io]
 # Saiki's Wayland backend sets fixed size hints before mapping non-resizable windows.
 gpui-linux-gpui-unofficial = { path = "vendor/gpui-linux" }

@@ -142,14 +142,36 @@ pub fn parse_address(value: &str) -> Result<Option<SocketAddr>> {
     Ok(Some(address))
 }
 
-fn croc_version() -> Result<()> {
-    let output = Command::new("croc")
-        .arg("--version")
-        .stdin(Stdio::null())
-        .output()
-        .context(
-            "Could not start croc. Install croc 11.6.7 or later and make it available on PATH.",
-        )?;
+fn croc_executable() -> PathBuf {
+    let name = if cfg!(windows) { "croc.exe" } else { "croc" };
+    env::current_exe()
+        .ok()
+        .map(|app| app.with_file_name(name))
+        .filter(|bundled| bundled.is_file())
+        .unwrap_or_else(|| PathBuf::from(name))
+}
+
+fn croc_command(executable: &std::path::Path) -> Command {
+    let mut command = Command::new(executable);
+    command.stdin(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // Keep the GUI free of console windows while croc handles transfers.
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
+pub fn check_backend() -> Result<()> {
+    check_croc(&croc_executable())
+}
+
+fn check_croc(executable: &std::path::Path) -> Result<()> {
+    let output = croc_command(executable).arg("--version").output().context(
+        "Could not start croc. Install croc 11.6.7 or later and make it available on PATH.",
+    )?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let version = stdout.trim().strip_prefix("croc version ").unwrap_or("");
     let mut parts = version.split('.');
@@ -176,10 +198,11 @@ fn run(
     if cancelled.load(Ordering::Relaxed) {
         return Ok(Outcome::Cancelled);
     }
-    croc_version()?;
+    let executable = croc_executable();
+    check_croc(&executable)?;
 
     let config = tempfile::tempdir().context("Could not create a private croc configuration")?;
-    let mut command = Command::new("croc");
+    let mut command = croc_command(&executable);
     // A user's croc preferences, stored tokens and proxies must not change the transfer route.
     for (name, _) in env::vars_os() {
         let key = name.to_string_lossy().to_ascii_uppercase();
@@ -199,8 +222,7 @@ fn run(
             } else {
                 "debug"
             },
-        )
-        .stdin(Stdio::null());
+        );
     if network == Network::Local {
         command.arg("--local");
     }

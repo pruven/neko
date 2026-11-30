@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod theme;
 mod transfer;
 mod widgets;
@@ -852,6 +854,14 @@ fn close_allowed(busy: bool, window: &mut Window, cx: &mut App) -> bool {
 }
 
 fn main() {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--check-backend")) {
+        if let Err(error) = transfer::check_backend() {
+            eprintln!("{error:#}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     let palette = Palette::default();
     gpui_platform::application().run(move |cx: &mut App| {
         let bounds = Bounds::centered(

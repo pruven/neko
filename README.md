@@ -1,18 +1,32 @@
 # Neko
 
-Neko is a Rust and GPUI desktop app for sending files and folders between computers using encrypted croc transfers. Both peers can use Neko or the native croc CLI. A Tailscale account or client is unnecessary.
+Neko is a Rust and GPUI desktop app for sending files and folders between Linux, Windows, and macOS computers using encrypted croc transfers. Both peers can use Neko or the native croc CLI. A Tailscale account or client is unnecessary.
 
 ![Neko's Send screen](docs/neko.png)
 
 The compact Linux window uses [Saiki](https://github.com/pruven/saiki) as its reference. It includes a draggable title bar and publishes fixed 440 × 412 size hints so Hyprland can open it as a floating window.
 
-## Run on Linux
+## Desktop packages
 
-Install [croc](https://github.com/schollz/croc/releases) 11.6.7 or a newer 11.x release and put its executable on your `PATH`. Install a recent stable Rust toolchain and the system libraries for GPUI. On Arch or Omarchy, the app uses Vulkan, Wayland or X11, Fontconfig, libxkbcommon, and a desktop file chooser portal.
+The **Desktop packages** GitHub Actions workflow builds x64 and ARM64 archives for Linux, Windows, and macOS. Every archive includes croc for that platform. Extract the archive before opening the app.
+
+| OS | Open after extracting |
+| --- | --- |
+| Linux | Run `./neko` from the extracted folder. A Vulkan driver and a Wayland or X11 desktop are required. |
+| Windows | Open `neko.exe` and keep `croc.exe` in the same folder. |
+| macOS | Open `Neko.app`. The croc executable is inside the app bundle. |
+
+The workflow artifacts use unsigned Windows executables and ad-hoc signing on macOS. They are intended for testing and distribution by the project maintainer.
+
+## Build from source
+
+Install a recent stable Rust toolchain and [croc](https://github.com/schollz/croc/releases) 11.6.7 or a newer 11.x release on your `PATH`. Linux needs Vulkan, Wayland or X11, Fontconfig, libxkbcommon, and a desktop file chooser portal. Windows release builds use the MSVC toolchain and the Windows SDK's `fxc.exe`. macOS source builds need the Xcode command-line tools.
 
 ```sh
 cargo run --locked
 ```
+
+To assemble the same archive locally, build on the target OS with `cargo build --locked --release --target <target>`, then run `python3 packaging/package.py --target <target> --binary <path-to-binary>`. Use Python 3.11 or later. The script verifies the digest of the bundled croc download and writes the archive and checksum to `dist/`.
 
 To add Neko to your Linux launcher, build the binary and install the desktop entry and icon. These commands use the standard per-user directories.
 
@@ -43,6 +57,14 @@ A recipient using the native croc CLI on Linux or macOS can receive an **Across 
 
 ```sh
 CROC_SECRET='paste-the-code-here' croc --no-update-check
+```
+
+In Windows PowerShell:
+
+```powershell
+$env:CROC_SECRET = 'paste-the-code-here'
+croc --no-update-check
+Remove-Item Env:CROC_SECRET
 ```
 
 ## Verification

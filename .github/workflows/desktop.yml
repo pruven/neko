@@ -1,0 +1,77 @@
+name: Desktop packages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: ${{ matrix.package }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { package: linux-x64, os: ubuntu-24.04, target: x86_64-unknown-linux-gnu }
+          - { package: linux-arm64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { package: windows-x64, os: windows-2025, target: x86_64-pc-windows-msvc }
+          - { package: windows-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
+          - { package: macos-x64, os: macos-15-intel, target: x86_64-apple-darwin }
+          - { package: macos-arm64, os: macos-15, target: aarch64-apple-darwin }
+    env:
+      CARGO_TARGET_DIR: target
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install Linux build libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config \
+            libudev-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libxcb1-dev libx11-xcb-dev libfontconfig1-dev libfreetype-dev libssl-dev
+      - name: Locate the Windows shader compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $fxc = Get-ChildItem $sdk -Filter fxc.exe -Recurse |
+            Where-Object { $_.Directory.Name -eq 'x64' } |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1
+          if (!$fxc) { throw 'Install the Windows SDK with fxc.exe.' }
+          "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+      - name: Test
+        run: cargo +stable test --locked --target ${{ matrix.target }}
+      - name: Build
+        if: runner.os != 'macOS'
+        run: cargo +stable build --locked --release --target ${{ matrix.target }}
+      - name: Build for macOS
+        if: runner.os == 'macOS'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '13.0'
+        run: cargo +stable build --locked --release --target ${{ matrix.target }}
+      - name: Package and verify the embedded backend
+        shell: bash
+        run: |
+          executable=neko
+          if [[ "$RUNNER_OS" == Windows ]]; then executable=neko.exe; fi
+          python packaging/package.py --target "${{ matrix.target }}" \
+            --binary "target/${{ matrix.target }}/release/$executable"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.package }}
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0

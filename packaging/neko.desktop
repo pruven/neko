@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Neko
+Comment=Transfer files and folders directly between computers
+Exec=neko
+Icon=neko
+Terminal=false
+Categories=Network;FileTransfer;
+StartupWMClass=neko

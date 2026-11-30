@@ -1,0 +1,28 @@
+[package]
+name = "neko"
+version = "0.1.0"
+edition = "2024"
+description = "Direct file and folder transfers between computers"
+
+[dependencies]
+anyhow = "1"
+async-channel = "2"
+dirs = "6"
+gpui = { package = "gpui-unofficial", version = "=1.29.3", default-features = false }
+gpui_platform = { package = "gpui-platform-gpui-unofficial", version = "=1.29.3", default-features = false }
+rand = "0.9"
+tempfile = "3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui = { package = "gpui-unofficial", version = "=1.29.3", default-features = false, features = ["wayland", "x11"] }
+gpui_platform = { package = "gpui-platform-gpui-unofficial", version = "=1.29.3", default-features = false, features = ["wayland", "x11", "font-kit"] }
+
+[patch.crates-io]
+# Saiki's Wayland backend sets fixed size hints before mapping non-resizable windows.
+gpui-linux-gpui-unofficial = { path = "vendor/gpui-linux" }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = "debuginfo"
